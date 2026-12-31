@@ -1,0 +1,72 @@
+[
+  {
+    "id": "intro",
+    "title": "Interface tour",
+    "narration": "This is a tour of the CONNEKS Utility screen: what each part is, and how the pieces fit together. We'll use a sample project, the Lobby A V Refresh."
+  },
+  {
+    "id": "layout",
+    "title": "Three areas",
+    "narration": "The screen has three areas. Across the top is the header, with menus and buttons. On the left is the side panel, with search, a live label preview, and display options. The large area on the right is the wire list, where all the cable information lives."
+  },
+  {
+    "id": "rows",
+    "title": "Rows: one cable each",
+    "narration": "Each row in the wire list is one cable. The wire number identifies it, and stays pinned on the left as you scroll sideways. The P R T check box beside it marks labels to print. Next comes the signal type, such as video, audio, data, control, or power."
+  },
+  {
+    "id": "sides",
+    "title": "A side and B side",
+    "narration": "Every cable has two ends. The blue A side columns describe where the cable starts, and the green B side columns describe where it ends. Each side has the same six columns: the drawing page number, two location fields, such as the room and the rack or wall, the device name, the connector type, and the port."
+  },
+  {
+    "id": "gray",
+    "title": "Gray cells print on labels",
+    "narration": "Notice that some cells have a gray background. Gray marks the data that can print on the cable label: the wire number, both locations, the device, and the port. A label carries one line for the A side and one for the B side, so either end of the cable can be traced. Select a row, and the live label preview on the left shows exactly what will print."
+  },
+  {
+    "id": "details",
+    "title": "Cable details",
+    "narration": "To the right are the cable details. Length is the length of the cable, in feet unless another unit is entered. Cable type is the kind of cable, such as H D M I or Cat 6. Cable category is either PREM, for pre-molded cable that's bought ready-made, or PULL, for cable that's pulled and terminated in the field. These three columns drive the cable reports."
+  },
+  {
+    "id": "tags",
+    "title": "Remarks and tags",
+    "narration": "Remarks holds notes about the cable. At the far right are three tag columns, for anything you want to find later, such as a bundle, a conduit, or an installation phase. Tags never print on labels, but like every column, they're searchable."
+  },
+  {
+    "id": "search",
+    "title": "Search",
+    "narration": "The search box filters the list as you type, matching text in any column. Here, searching for a conduit tag shows every cable in that conduit. An asterisk matches any run of characters, and a question mark matches any single character."
+  },
+  {
+    "id": "printOptions",
+    "title": "Label print options",
+    "narration": "Label print options choose which fields appear on the labels: location one, location two, and the port. The wire number and device always print. Watch the preview update as an option is turned off, and back on."
+  },
+  {
+    "id": "columns",
+    "title": "Show and hide columns",
+    "narration": "Show and hide columns simplifies the view. Turn off the columns you don't need right now, and use select all to bring everything back. Hiding a column never deletes its data."
+  },
+  {
+    "id": "headerInfo",
+    "title": "Menus and path display",
+    "narration": "In the header, the labels menu prints cable labels, the run list, and patch bay strips, and the reports menu opens the printable reports. The path display shows the selected cable at a glance: its source device, its wire number, and its destination device. The job name, job number, and project manager are in the middle."
+  },
+  {
+    "id": "headerButtons",
+    "title": "Header buttons",
+    "narration": "On the right are the editing buttons. Projects returns to the project list. Undo and redo step through your changes. Delete removes the selected rows, and clear empties the whole list. Add inserts a new row at the top. Clone copies the selected cable, with the next wire number and device numbers. Import reads an Excel wire list, and export saves the list back to Excel."
+  },
+  {
+    "id": "editing",
+    "title": "Editing",
+    "narration": "To edit, double-click any cell, type, and press enter. Signal type and cable category open a drop-down list instead. Every change saves automatically, and undo is always one click away."
+  },
+  {
+    "id": "outro",
+    "title": "That's the layout",
+    "narration": "That's the layout of the CONNEKS Utility. Other videos cover importing, reports, and label printing in detail."
+  }
+]

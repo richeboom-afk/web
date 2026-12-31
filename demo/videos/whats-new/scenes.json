@@ -1,0 +1,62 @@
+[
+  {
+    "id": "intro",
+    "title": "CONNEKS Utility",
+    "narration": "This is the CONNEKS Utility, a browser tool for building wire lists, printing cable labels, and producing cable reports for A V projects. Here's a tour of the latest features."
+  },
+  {
+    "id": "start",
+    "title": "Start screen",
+    "narration": "The start screen lists every project saved in this browser, newest first, with its record count and when it was last saved. Any project can be renamed, or have its job details edited, right from this list. You can also open a project file from disk, or start a new project on the right."
+  },
+  {
+    "id": "open",
+    "title": "Opening a project",
+    "narration": "Opening a project takes one click. Everything saves automatically as you work, and the last project reopens on its own when the page reloads."
+  },
+  {
+    "id": "grid",
+    "title": "The wire list",
+    "narration": "The wire list shows the A side and B side of every cable. The cable category column is a drop-down with two choices: PREM, for pre-molded cable, or PULL, for cable that's pulled and terminated in the field. Every change, including cell edits, can be undone."
+  },
+  {
+    "id": "import",
+    "title": "Importing with duplicate checks",
+    "narration": "Spreadsheets import with duplicate checking. When rows match records already in the project, a review window explains each one. Identical records are skipped automatically. A reused wire number shows exactly which fields differ, and you choose what happens to each row: keep the existing record, replace it, keep both under a new wire number, or skip it and add it to the duplicates report. Same-path matches catch the same connection listed under a different wire number."
+  },
+  {
+    "id": "pull",
+    "title": "Cable Pull Report",
+    "narration": "The Reports menu has three printable reports. The cable pull report is for the installation crew. It totals footage by cable type, then groups every pull by route, from one location to the other, with check boxes for pulled and labeled, and sign-off lines at the end."
+  },
+  {
+    "id": "procurement",
+    "title": "Cable Procurement Report",
+    "narration": "The cable procurement report is for the project manager. Pre-molded cables are grouped by type and length, with spares added to each order quantity. Bulk cable is totaled in feet, with slack, and the number of spools to order. Anything missing a category, a cable type, or a length is listed so it can be fixed before ordering."
+  },
+  {
+    "id": "duplicates",
+    "title": "Skipped Duplicates Report",
+    "narration": "The skipped duplicates report lists every row that was set aside during an import, with its file name and spreadsheet row, so it can be found and corrected."
+  },
+  {
+    "id": "marks",
+    "title": "Choosing labels to print",
+    "narration": "Back in the wire list, the P R T check boxes choose exactly which labels to print. When nothing is checked, every label prints."
+  },
+  {
+    "id": "sheet",
+    "title": "Sheet labels, 4 by 4",
+    "narration": "Label printing supports self-laminating sheets, four across and four down. The sheet map is a true portrait page. Click the first unused label on a partly used sheet, and the preview hides the labels already peeled off, and shows the unused spots as blanks. Alignment settings fine-tune the layout for your printer."
+  },
+  {
+    "id": "thermal",
+    "title": "Thermal roll labels",
+    "narration": "For thermal printers, the preview looks like the actual two-across roll, including the clear laminating tail. The print file is one continuous strip, four point two inches wide, sized to the roll."
+  },
+  {
+    "id": "outro",
+    "title": "Coming next",
+    "narration": "That's the tour: one-click project opening, duplicate-safe imports, three printable reports, and accurate label layouts. Coming next: patch bay link detection, and smarter spreadsheet export."
+  }
+]

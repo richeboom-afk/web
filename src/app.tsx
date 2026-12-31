@@ -2,6 +2,7 @@ import { useState, useMemo, useRef, useEffect, useCallback } from "react";
 import { AgGridReact } from 'ag-grid-react';
 import * as XLSX from "xlsx";
 import { ReportViewer, type ReportKind } from "./reports";
+import { PatchStripViewer } from "./patchbay";
 
 // --- AG GRID MODULES ---
 import { ModuleRegistry, AllCommunityModule } from 'ag-grid-community'; 
@@ -75,6 +76,8 @@ export type WireRecord = {
   cableCat?: string; // CBL CAT: 'PREM' | 'PULL' | ''
   color?: string;    // legacy field from older saved projects; no longer shown
   remarks?: string; wireType?: string; len?: string; wireNumber?: string;
+  tag1?: string; tag2?: string; tag3?: string; // free-form, searchable (e.g. bundle, conduit, phase)
+  modifier?: string; // custom endpoint name; overrides the traced device name on patch bay strips
 };
 
 // --- IMPORT DUPLICATE DETECTION ---
@@ -84,6 +87,7 @@ const RECORD_FIELDS: [keyof WireRecord, string][] = [
   ['src_dwg', 'A PAGE#'], ['src_loc1', 'A LOC 1'], ['src_loc2', 'A LOC 2'], ['src_dev', 'A DEVICE'], ['src_conn', 'A CONN'], ['src_port', 'A PORT'],
   ['dst_dwg', 'B PAGE#'], ['dst_loc1', 'B LOC 1'], ['dst_loc2', 'B LOC 2'], ['dst_dev', 'B DEVICE'], ['dst_conn', 'B CONN'], ['dst_port', 'B PORT'],
   ['len', 'LEN'], ['wireType', 'CBL TYPE'], ['cableCat', 'CBL CAT'], ['remarks', 'RMRKS'],
+  ['tag1', 'TAG 1'], ['tag2', 'TAG 2'], ['tag3', 'TAG 3'], ['modifier', 'MODIFIER'],
 ];
 
 // Spreadsheet cells can arrive as numbers or with stray spaces; compare trimmed, case-insensitive text.
@@ -172,6 +176,16 @@ export type JobMeta = {
 type SavedProject = { meta: JobMeta; rows: WireRecord[]; skipped: SkippedDuplicate[]; savedAt?: string };
 
 const EMPTY_META: JobMeta = { jobName: "", jobNumber: "", pm: "", pe: "" };
+
+// Job numbers are required and look like 200I-25-84663: 4 letters/digits, 2 digits, 5 digits.
+const JOB_NUMBER_RE = /^[A-Z0-9]{4}-\d{2}-\d{5}$/;
+const JOB_NUMBER_HINT = 'Format: XXXX-YY-ZZZZZ, e.g. 200I-25-84663';
+// Formats as the user types: uppercases, drops stray characters, and inserts the hyphens.
+const formatJobNumber = (input: string) => {
+  const raw = input.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 11);
+  return [raw.slice(0, 4), raw.slice(4, 6), raw.slice(6)].filter(Boolean).join('-');
+};
+const isValidJobNumber = (v: string) => JOB_NUMBER_RE.test(v.trim());
 const PROJECT_PREFIX = 'conneks.data.';
 const LAST_JOB_KEY = 'conneks.lastJob';
 
@@ -268,6 +282,7 @@ export default function App() {
   const [view, setView] = useState<'home' | 'labels' | 'runlist'>('home');
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
   const [activeReport, setActiveReport] = useState<ReportKind | null>(null);
+  const [showPatchStrips, setShowPatchStrips] = useState(false);
 
   // Import review (shown when an import contains duplicates)
   const [pendingImport, setPendingImport] = useState<PendingImport | null>(null);
@@ -303,6 +318,8 @@ export default function App() {
   const [showCblType, setShowCblType] = useState(true);
   const [showCblCat, setShowCblCat] = useState(true);
   const [showRemarks, setShowRemarks] = useState(true);
+  const [showTags, setShowTags] = useState(true);
+  const [showModifier, setShowModifier] = useState(true);
 
   // --- JOB LOADING / SAVING ---
   const applyProject = (project: SavedProject, handle: ProjectFileHandle | null) => {
@@ -360,6 +377,9 @@ export default function App() {
 
     const existing = readSavedJob(jobName);
     if (existing) { applyProject(existing, null); return; }
+    if (!isValidJobNumber(jobMeta.jobNumber)) { window.alert(`A valid job number is required.
+
+${JOB_NUMBER_HINT}`); return; }
 
     const newProject: SavedProject = { meta: { ...jobMeta, jobName }, rows: [], skipped: [] };
     let handle: ProjectFileHandle | null = null;
@@ -520,10 +540,10 @@ export default function App() {
   const handleSelectAll = (val: boolean) => {
     setShowSignal(val); setShowDwg(val); setShowLoc1(val); setShowLoc2(val);
     setShowConn(val); setShowPort(val); setShowLen(val); setShowCblType(val);
-    setShowCblCat(val); setShowRemarks(val);
+    setShowCblCat(val); setShowRemarks(val); setShowTags(val); setShowModifier(val);
   };
 
-  const isAllSelected = showSignal && showDwg && showLoc1 && showLoc2 && showConn && showPort && showLen && showCblType && showCblCat && showRemarks;
+  const isAllSelected = showSignal && showDwg && showLoc1 && showLoc2 && showConn && showPort && showLen && showCblType && showCblCat && showRemarks && showTags && showModifier;
 
   const buildLabelLine = (side: 'A' | 'B', customData?: WireRecord) => {
     const s = customData || selectedCable;
@@ -616,7 +636,11 @@ export default function App() {
       valueParser: p => normalizeCableCat(p.newValue),
     },
     { field: "remarks", headerName: "RMRKS", width: 110, hide: !showRemarks, headerClass: 'header-bottom-align' },
-  ], [showSignal, showDwg, showLoc1, showLoc2, showConn, showPort, showLen, showCblType, showCblCat, showRemarks, togglePrintMark]);
+    { field: "tag1", headerName: "TAG 1", width: 95, hide: !showTags, headerClass: 'header-bottom-align' },
+    { field: "tag2", headerName: "TAG 2", width: 95, hide: !showTags, headerClass: 'header-bottom-align' },
+    { field: "tag3", headerName: "TAG 3", width: 95, hide: !showTags, headerClass: 'header-bottom-align' },
+    { field: "modifier", headerName: "MODIFIER", width: 140, hide: !showModifier, headerClass: 'header-bottom-align', headerTooltip: 'Custom endpoint name. Replaces the traced device name on patch bay strips.' },
+  ], [showSignal, showDwg, showLoc1, showLoc2, showConn, showPort, showLen, showCblType, showCblCat, showRemarks, showTags, showModifier, togglePrintMark]);
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -640,7 +664,8 @@ export default function App() {
             wireNumber: String(row[1]), signalType: row[2],
             src_dwg: row[3], src_loc1: row[4], src_loc2: row[5], src_dev: row[6], src_conn: row[7], src_port: row[8],
             dst_dwg: row[10], dst_loc1: row[11], dst_loc2: row[12], dst_dev: row[13], dst_conn: row[14], dst_port: row[15],
-            len: row[16], wireType: row[17], cableCat: normalizeCableCat(row[18]), remarks: row[19]
+            len: row[16], wireType: row[17], cableCat: normalizeCableCat(row[18]), remarks: row[19],
+            tag1: row[20], tag2: row[21], tag3: row[22], modifier: row[23]
           };
         }).filter((r): r is WireRecord => r !== null);
       // 1-based spreadsheet row of each kept record, for messages in the review dialog.
@@ -758,6 +783,8 @@ export default function App() {
   };
 
   const isExternalFilterPresent = useCallback(() => searchText !== "", [searchText]);
+  // Re-filter after the grid has the new search callbacks (calling it in onChange used the previous text).
+  useEffect(() => { gridRef.current?.api?.onFilterChanged(); }, [searchText]);
   const doesExternalFilterPass = useCallback((node: IRowNode<WireRecord>) => {
     if (!searchText || !node.data) return true;
     const fuzzy = new RegExp(searchText.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.'), 'i');
@@ -882,13 +909,49 @@ export default function App() {
     );
   };
 
-  // Saved projects for the start screen; re-read whenever we return to it.
-  const savedJobs = useMemo(() => (isJobLoaded ? [] : listSavedJobs()), [isJobLoaded]);
+  // Saved projects for the start screen; re-read whenever we return to it or the list is edited.
+  const [savedJobsVersion, setSavedJobsVersion] = useState(0);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- savedJobsVersion forces a re-read of localStorage
+  const savedJobs = useMemo(() => (isJobLoaded ? [] : listSavedJobs()), [isJobLoaded, savedJobsVersion]);
+  const [editingJob, setEditingJob] = useState<{ original: string; meta: JobMeta } | null>(null);
+
+  // Rename a saved project and/or change its details. Moves its storage entry when the name changes.
+  const saveJobDetails = () => {
+    if (!editingJob) return;
+    const { original, meta } = editingJob;
+    const newName = meta.jobName.trim();
+    if (!newName) { window.alert("The job name can't be empty."); return; }
+    if (!isValidJobNumber(meta.jobNumber)) { window.alert(`A valid job number is required.
+
+${JOB_NUMBER_HINT}`); return; }
+    if (newName !== original && readSavedJob(newName)) { window.alert(`A project named "${newName}" already exists.`); return; }
+    const project = readSavedJob(original);
+    if (!project) { window.alert(`The saved project "${original}" could not be read.`); return; }
+    try {
+      const updated: SavedProject = { ...project, meta: { ...meta, jobName: newName } };
+      localStorage.setItem(PROJECT_PREFIX + newName, JSON.stringify(updated, null, 2));
+      if (newName !== original) localStorage.removeItem(PROJECT_PREFIX + original);
+    } catch (error) {
+      window.alert(`The project could not be saved: ${error instanceof Error ? error.message : String(error)}`);
+      return;
+    }
+    setEditingJob(null);
+    setSavedJobsVersion(v => v + 1);
+  };
+
+  const deleteSavedJob = (name: string) => {
+    if (!window.confirm(`Delete "${name}" from this browser?\n\nProject files saved on disk are not affected. This can't be undone.`)) return;
+    try { localStorage.removeItem(PROJECT_PREFIX + name); } catch { /* storage unavailable */ }
+    if (editingJob?.original === name) setEditingJob(null);
+    setSavedJobsVersion(v => v + 1);
+  };
 
   // --- GATEKEEPER / START SCREEN ---
   // (The main app <style> block isn't rendered here, so this screen uses inline styles only.)
   if (!isJobLoaded) {
     const nameExists = savedJobs.some(j => j.name === jobMeta.jobName.trim());
+    // Opening an existing project only needs its name; a new project also needs a valid job number.
+    const canSubmit = !!jobMeta.jobName.trim() && (nameExists || isValidJobNumber(jobMeta.jobNumber));
     const fieldStyle: React.CSSProperties = { padding: '8px', fontSize: '1rem', width: '100%', border: '1px solid #ccc', borderRadius: '4px', boxSizing: 'border-box' };
     const labelStyle: React.CSSProperties = { fontSize: '0.8rem', fontWeight: 'bold', display: 'block', marginBottom: '4px' };
     const sectionTitle: React.CSSProperties = { margin: '0 0 10px', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '1px', color: '#555' };
@@ -896,7 +959,7 @@ export default function App() {
     const onEnter = (e: React.KeyboardEvent) => { if (e.key === 'Enter') createJob(); };
     const fields: [keyof JobMeta, string, string][] = [
       ['jobName', 'Job Name *', 'e.g. Project-Alpha'],
-      ['jobNumber', 'Job Number', 'Optional'],
+      ['jobNumber', 'Job Number *', 'e.g. 200I-25-84663'],
       ['pm', 'Project Manager', 'Optional'],
       ['pe', 'Project Engineer', 'Optional'],
     ];
@@ -915,20 +978,63 @@ export default function App() {
               <p style={{ color: '#999', fontSize: '0.85rem', fontStyle: 'italic', margin: '0 0 16px' }}>No projects saved in this browser yet.</p>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', maxHeight: '300px', overflowY: 'auto', marginBottom: '16px' }}>
-                {savedJobs.map(j => (
-                  <button
-                    key={j.name}
-                    onClick={() => openSavedJob(j.name)}
-                    style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '2px', padding: '10px 12px', background: '#fff', border: '1px solid #ddd', borderLeft: '4px solid #007bff', borderRadius: '4px', cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit' }}
-                  >
-                    <span style={{ fontWeight: 600, fontSize: '0.95rem', color: '#222' }}>
-                      {j.name}{j.jobNumber && <span style={{ fontWeight: 400, color: '#888' }}> · #{j.jobNumber}</span>}
-                    </span>
-                    <span style={{ fontSize: '0.75rem', color: '#888' }}>
-                      {j.records} records{j.savedAt ? ` · saved ${new Date(j.savedAt).toLocaleString()}` : ''}
-                    </span>
-                  </button>
-                ))}
+                {savedJobs.map(j => {
+                  const cardStyle: React.CSSProperties = { background: '#fff', border: '1px solid #ddd', borderLeft: '4px solid #007bff', borderRadius: '4px' };
+                  const linkButton: React.CSSProperties = { background: 'none', border: 'none', padding: '4px 6px', fontSize: '0.75rem', cursor: 'pointer', fontFamily: 'inherit' };
+
+                  if (editingJob?.original === j.name) {
+                    const editFields: [keyof JobMeta, string][] = [['jobName', 'Job Name *'], ['jobNumber', 'Job Number *'], ['pm', 'Project Manager'], ['pe', 'Project Engineer']];
+                    return (
+                      <div key={j.name} style={{ ...cardStyle, padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                        {editFields.map(([key, label]) => (
+                          <label key={key} style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.75rem', color: '#555' }}>
+                            <span style={{ width: '105px', flex: 'none' }}>{label}</span>
+                            <input
+                              type="text"
+                              value={editingJob.meta[key]}
+                              autoFocus={key === 'jobName'}
+                              placeholder={key === 'jobNumber' ? '200I-25-84663' : undefined}
+                              title={key === 'jobNumber' ? JOB_NUMBER_HINT : undefined}
+                              onChange={e => setEditingJob({ ...editingJob, meta: { ...editingJob.meta, [key]: key === 'jobNumber' ? formatJobNumber(e.target.value) : e.target.value } })}
+                              onKeyDown={e => { if (e.key === 'Enter') saveJobDetails(); if (e.key === 'Escape') setEditingJob(null); }}
+                              style={{ flex: 1, minWidth: 0, padding: '5px 7px', border: `1px solid ${key === 'jobNumber' && !isValidJobNumber(editingJob.meta.jobNumber) ? '#dc3545' : '#ccc'}`, borderRadius: '3px', fontSize: '0.85rem' }}
+                            />
+                          </label>
+                        ))}
+                        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '6px', marginTop: '2px' }}>
+                          <button style={{ ...linkButton, color: '#666' }} onClick={() => setEditingJob(null)}>Cancel</button>
+                          <button style={{ ...linkButton, color: '#fff', background: '#007bff', borderRadius: '3px', padding: '4px 12px', fontWeight: 600, opacity: isValidJobNumber(editingJob.meta.jobNumber) ? 1 : 0.4 }} disabled={!isValidJobNumber(editingJob.meta.jobNumber)} title={JOB_NUMBER_HINT} onClick={saveJobDetails}>Save</button>
+                        </div>
+                      </div>
+                    );
+                  }
+
+                  return (
+                    <div key={j.name} style={{ ...cardStyle, display: 'flex', alignItems: 'center' }}>
+                      <button
+                        onClick={() => openSavedJob(j.name)}
+                        style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '2px', padding: '10px 12px', background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit' }}
+                      >
+                        <span style={{ fontWeight: 600, fontSize: '0.95rem', color: '#222' }}>
+                          {j.name}{j.jobNumber && <span style={{ fontWeight: 400, color: '#888' }}> · #{j.jobNumber}</span>}
+                        </span>
+                        <span style={{ fontSize: '0.75rem', color: '#888' }}>
+                          {j.records} records{j.savedAt ? ` · saved ${new Date(j.savedAt).toLocaleString()}` : ''}
+                        </span>
+                      </button>
+                      <button
+                        style={{ ...linkButton, color: '#007bff' }}
+                        title="Rename or edit job details"
+                        onClick={() => { const p = readSavedJob(j.name); setEditingJob({ original: j.name, meta: { ...(p?.meta ?? EMPTY_META), jobName: j.name } }); }}
+                      >
+                        Edit
+                      </button>
+                      <button style={{ ...linkButton, color: '#dc3545', marginRight: '6px' }} title="Delete from this browser" onClick={() => deleteSavedJob(j.name)}>
+                        Delete
+                      </button>
+                    </div>
+                  );
+                })}
               </div>
             )}
 
@@ -946,11 +1052,14 @@ export default function App() {
                   <input
                     type="text"
                     placeholder={placeholder}
-                    style={fieldStyle}
+                    style={key === 'jobNumber' && jobMeta.jobNumber && !isValidJobNumber(jobMeta.jobNumber) ? { ...fieldStyle, borderColor: '#dc3545' } : fieldStyle}
                     value={jobMeta[key]}
-                    onChange={(e) => setJobMeta({ ...jobMeta, [key]: e.target.value })}
+                    onChange={(e) => setJobMeta({ ...jobMeta, [key]: key === 'jobNumber' ? formatJobNumber(e.target.value) : e.target.value })}
                     onKeyDown={onEnter}
                   />
+                  {key === 'jobNumber' && !nameExists && !isValidJobNumber(jobMeta.jobNumber) && (
+                    <div style={{ fontSize: '0.75rem', color: jobMeta.jobNumber ? '#dc3545' : '#888', marginTop: '3px' }}>{JOB_NUMBER_HINT}</div>
+                  )}
                 </div>
               ))}
             </div>
@@ -958,9 +1067,9 @@ export default function App() {
               <p style={{ fontSize: '0.8rem', color: '#007bff', margin: '10px 0 0' }}>A saved project already has this name; it will be opened.</p>
             )}
             <button
-              style={{ ...bigButton('#007bff'), marginTop: '16px', opacity: jobMeta.jobName.trim() ? 1 : 0.4, cursor: jobMeta.jobName.trim() ? 'pointer' : 'not-allowed' }}
+              style={{ ...bigButton('#007bff'), marginTop: '16px', opacity: canSubmit ? 1 : 0.4, cursor: canSubmit ? 'pointer' : 'not-allowed' }}
               onClick={createJob}
-              disabled={!jobMeta.jobName.trim()}
+              disabled={!canSubmit}
             >
               {nameExists ? 'Open Project' : 'Create Project'}
             </button>
@@ -1011,7 +1120,7 @@ export default function App() {
           font-size: 0.75rem; 
           transition: background 0.2s; 
           text-transform: uppercase; 
-          letter-spacing: 0.5px;
+          letter-spacing: 0.5px; white-space: nowrap;
         }
         .btn-primary { background-color: #007bff; color: white; border-color: #0069d9; }
         .btn-dark { background-color: #444; color: white; border: 1px solid #666; }
@@ -1021,7 +1130,7 @@ export default function App() {
         .path-visualizer { 
           display: flex; align-items: center; justify-content: space-between; gap: 5px;
           background: #222; padding: 5px 15px; border-radius: 6px; border: 1px solid #444; 
-          width: 380px; height: 40px; margin-left: 15px; 
+          flex: 0 1 380px; min-width: 240px; height: 40px; margin-left: 15px; box-sizing: border-box; 
         }
         .path-node { display: flex; flex-direction: column; align-items: center; min-width: 60px; }
         .node-label { font-size: 9px; color: #aaa; text-transform: uppercase; letter-spacing: 1px; }
@@ -1129,6 +1238,8 @@ export default function App() {
           onClearSkipped={() => setSkippedDups([])}
         />
       )}
+
+      {showPatchStrips && <PatchStripViewer rows={rowData} meta={jobMeta} onClose={() => setShowPatchStrips(false)} />}
 
       {isPreviewOpen && (
         <div className="preview-modal">
@@ -1300,10 +1411,11 @@ export default function App() {
         <div style={{display:'flex', alignItems:'center'}}>
           <h2 style={{ margin: 0, minWidth: '180px' }}>CONNEKS <span style={{fontWeight: '300', fontSize: '1.1rem', opacity: 0.8}}>Utility</span></h2>
           <div className="dropdown" style={{ marginLeft: '15px' }}>
-            <button className="btn btn-dark">PRINT ▾</button>
+            <button className="btn btn-dark">LABELS ▾</button>
             <div className="dropdown-content">
               <button onClick={() => setView('labels')}>PRINT LABELS</button>
               <button onClick={() => setView('runlist')}>PRINT RUN LIST</button>
+              <button onClick={() => setShowPatchStrips(true)}>PATCH BAY STRIPS</button>
             </div>
           </div>
           <div className="dropdown" style={{ marginLeft: '8px' }}>
@@ -1333,10 +1445,14 @@ export default function App() {
           </div>
         </div>
 
-        <div style={{ flex: 1, textAlign: 'center' }}>
-          <h3 style={{ margin: 0, color: '#fff' }}>{jobMeta.jobName}</h3>
+        {/* Job title: stays on one line and truncates with "…" when the header is crowded (full text on hover). */}
+        <div
+          style={{ flex: 1, minWidth: '150px', textAlign: 'center', padding: '0 12px', whiteSpace: 'nowrap' }}
+          title={[jobMeta.jobName, jobMeta.jobNumber && `#${jobMeta.jobNumber}`, jobMeta.pm && `PM: ${jobMeta.pm}`].filter(Boolean).join('  |  ')}
+        >
+          <h3 style={{ margin: 0, color: '#fff', overflow: 'hidden', textOverflow: 'ellipsis' }}>{jobMeta.jobName}</h3>
           {(jobMeta.jobNumber || jobMeta.pm) && (
-            <div style={{ fontSize: '1rem', color: '#ccc', marginTop:'2px' }}>
+            <div style={{ fontSize: '0.85rem', color: '#ccc', marginTop: '2px', overflow: 'hidden', textOverflow: 'ellipsis' }}>
               {jobMeta.jobNumber && <span>#{jobMeta.jobNumber}</span>}
               {jobMeta.jobNumber && jobMeta.pm && <span> | </span>}
               {jobMeta.pm && <span>PM: {jobMeta.pm}</span>}
@@ -1344,7 +1460,7 @@ export default function App() {
           )}
         </div>
 
-        <div style={{ display: 'flex', gap: '8px', marginLeft: 'auto', alignItems: 'center' }}>
+        <div style={{ display: 'flex', gap: '8px', marginLeft: 'auto', alignItems: 'center', flexShrink: 0, whiteSpace: 'nowrap' }}>
           <button className="btn btn-dark" onClick={closeProject} title="Close this project and choose another (it's already saved)">Projects</button>
           {view === 'home' ? (
             <>
@@ -1374,7 +1490,7 @@ export default function App() {
                   style={{padding: '8px', borderRadius: '4px', border: '1px solid #ccc', width: '100%', boxSizing: 'border-box'}} 
                   placeholder="Type to search..." 
                   value={searchText} 
-                  onChange={e => { setSearchText(e.target.value); gridRef.current?.api.onFilterChanged(); }} 
+                  onChange={e => setSearchText(e.target.value)}
                />
             </div>
 
@@ -1403,7 +1519,7 @@ export default function App() {
               <label className="checkbox-label" style={{fontWeight: 'bold', color: '#007bff'}}>
                 <input type="checkbox" checked={isAllSelected} onChange={e => handleSelectAll(e.target.checked)} /> Select All
               </label>
-              {[["Signal", showSignal, setShowSignal], ["Page", showDwg, setShowDwg], ["Loc 1", showLoc1, setShowLoc1], ["Loc 2", showLoc2, setShowLoc2], ["Conn", showConn, setShowConn], ["Port", showPort, setShowPort], ["Length", showLen, setShowLen], ["Cbl Type", showCblType, setShowCblType], ["Cbl Cat", showCblCat, setShowCblCat], ["Remarks", showRemarks, setShowRemarks]].map(([label, val, set]: any) => (
+              {[["Signal", showSignal, setShowSignal], ["Page", showDwg, setShowDwg], ["Loc 1", showLoc1, setShowLoc1], ["Loc 2", showLoc2, setShowLoc2], ["Conn", showConn, setShowConn], ["Port", showPort, setShowPort], ["Length", showLen, setShowLen], ["Cbl Type", showCblType, setShowCblType], ["Cbl Cat", showCblCat, setShowCblCat], ["Remarks", showRemarks, setShowRemarks], ["Tags", showTags, setShowTags], ["Modifier", showModifier, setShowModifier]].map(([label, val, set]: any) => (
                 <label key={label} className="checkbox-label"><input type="checkbox" checked={val} onChange={e => set(e.target.checked)} /> {label}</label>
               ))}
             </div>

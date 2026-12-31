@@ -1,0 +1,52 @@
+[
+  {
+    "id": "intro",
+    "title": "What's new",
+    "narration": "Here's what's new in the CONNEKS Utility: required job numbers, patch bay designation strips, and a new MODIFIER column for custom names."
+  },
+  {
+    "id": "jobNumber",
+    "title": "Required job number",
+    "narration": "A new project now needs a job number, in the company format: four characters, two digits, and five digits. The field formats itself as you type. It capitalizes letters and adds the hyphens, and Create Project stays disabled until the number is complete."
+  },
+  {
+    "id": "open",
+    "title": "Patch panels in the wire list",
+    "narration": "Let's open the Lobby project. Any device whose name starts with P P dash is treated as a patch panel. Searching for P P dash shows every cable that lands on one."
+  },
+  {
+    "id": "modifier",
+    "title": "MODIFIER column",
+    "narration": "At the far right is the new MODIFIER column. A name typed here replaces the device name on the patch bay strip. Here, the graphics computer gets a friendlier name: GRAPHICS."
+  },
+  {
+    "id": "menu",
+    "title": "Labels menu",
+    "narration": "The print menu is now called Labels. It holds cable labels, the run list, and the new patch bay strips."
+  },
+  {
+    "id": "strips",
+    "title": "Patch bay strips",
+    "narration": "Each patch panel gets its own strip, sized for the Canare thirty-two M C K A, with every label lined up over its jack. The PORT number on the panel end decides the channel."
+  },
+  {
+    "id": "check",
+    "title": "Following the circuit",
+    "narration": "Each channel shows the device feeding it, even through pass-throughs. Channel one on P P zero one traces back through wall plate one-oh-one to camera one. The channel check list shows every path, and marks custom names from the MODIFIER column."
+  },
+  {
+    "id": "paper",
+    "title": "Two paper options",
+    "narration": "There are two paper options. Full strip prints each strip in one piece on twelve by eighteen inch paper. Two pieces splits it onto standard letter paper for an office printer. The pieces butt together on a channel line."
+  },
+  {
+    "id": "save",
+    "title": "Save as PDF",
+    "narration": "Click Save PDF, choose Save as PDF, and print at one hundred percent, actual size, so the labels line up with the jacks."
+  },
+  {
+    "id": "outro",
+    "title": "That's what's new",
+    "narration": "That's it: required job numbers, patch bay strips that follow the circuit, and custom names with the MODIFIER column."
+  }
+]
